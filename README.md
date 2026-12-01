@@ -1,143 +1,58 @@
-# PrintLink 3D — versión local funcional
+# PrintLink 3D · Plataforma intermediaria (demo local)
+PrintLink recibe una solicitud de impresión 3D, calcula una cotización, la pone a disposición de talleres cercanos y administra el proceso sin que comprador y trabajador se contacten.
 
-Plataforma web para conectar solicitudes de impresión 3D con talleres/impresores.
+## Flujo actual
+1. El comprador se registra con email, contraseña, dirección y zona.
+2. Crea un pedido desde un modelo del catálogo o selecciona un archivo `.obj`.
+3. Define material, color, cantidad, relleno, peso, horas estimadas y fecha límite.
+4. El sistema calcula material, tiempo, preparación, comisión del 12% y envío, y publica el pedido.
+5. Un taller con material compatible y zona a 18 km o menos **aproximados** puede aceptar el precio fijado.
+6. Se genera una notificación interna para que el comprador simule el pago.
+7. Una vez confirmado el pago demo, el taller inicia producción.
+8. Cuando termina, PrintLink genera seguimiento y entrega ficticios. El comprador confirma recepción de prueba.
 
-Esta versión **no usa Firebase ni una base de datos externa**. Las cuentas y todos los datos creados en la aplicación se guardan localmente en el navegador.
+**No hay ofertas, negociación ni chat entre usuarios.**
 
-## Qué funciona
+## Limitaciones explícitas de la demo
+- Cuentas, pedidos, alertas y portfolio se guardan en `localStorage`; cada navegador y origen tienen datos independientes.
+- La sesión usa `sessionStorage`; con dos pestañas del mismo navegador se puede probar cliente y taller.
+- No existe backend multiusuario real. Un usuario en otra computadora o navegador no verá las solicitudes.
+- Las contraseñas se convierten en un hash SHA-256 con salt local; **no es autenticación segura para usuarios reales**.
+- Seleccionar OBJ no sube archivos. La inspección local estima dimensiones a partir de vértices asumiendo milímetros; si falla, hay entrada manual de gramos y horas. No lamina la pieza.
+- La estimación de precio depende de los gramos/horas estimados. No constituye presupuesto vinculante.
+- La cercanía usa centros aproximados de barrios/localidades, no geocodificación de direcciones.
+- Pago, notificaciones y logística operan como simulación local. No se cobran tarjetas ni se genera un envío real.
+- **No usar información personal real ni datos bancarios de terceros en la demostración.**
 
-### Cuentas
-
-- Registro con email y contraseña.
-- Elección de tipo de cuenta al registrarse: cliente o taller/impresor.
-- Login y logout.
-- Perfil editable.
-- Contraseña almacenada como hash local con salt, no como texto plano.
-- Sesión independiente por pestaña mediante `sessionStorage`.
-
-### Cliente
-
-- Explorar 20 modelos 3D.
-- Abrir ficha técnica y estimación.
-- Publicar una solicitud desde un modelo o desde cero.
-- Ver sus solicitudes.
-- Recibir y comparar propuestas.
-- Aceptar una propuesta.
-- Abrir el chat del trabajo aceptado.
-- Explorar talleres.
-
-### Taller / impresor
-
-- Ver trabajos abiertos.
-- Guardar trabajos.
-- Enviar una propuesta.
-- Consultar propuestas enviadas.
-- Ver trabajos aceptados.
-- Cambiar el estado del trabajo.
-- Usar el chat.
-- Crear y editar un portfolio.
-- Configurar materiales y tarifas base.
-
-## Cómo se guardan los datos
-
-La aplicación usa:
-
-- `localStorage`: cuentas, perfiles, trabajos, propuestas, guardados, conversaciones, mensajes y portfolio.
-- `sessionStorage`: usuario actualmente logueado en cada pestaña.
-
-Esto permite abrir dos pestañas del mismo dominio y usar una cuenta distinta en cada una. Por ejemplo:
-
-- Pestaña A: cliente.
-- Pestaña B: taller.
-
-Ambas pestañas comparten los trabajos y mensajes locales, pero mantienen sesiones distintas.
-
-## Importante
-
-Los datos existen **solo en ese navegador y para ese dominio**.
-
-Por lo tanto:
-
-- Si borrás los datos del navegador, se eliminan las cuentas y trabajos.
-- Otro dispositivo no puede ver esos datos.
-- Otro navegador no comparte los datos.
-- Esta autenticación sirve para demostración y pruebas, no para producción con información sensible.
-
-Para una plataforma pública multiusuario real será necesario conectar una base de datos y autenticación de servidor.
-
-## Tecnologías
-
-- Next.js 14
-- React 18
-- TypeScript
-- Tailwind CSS
-- Web Storage API
-- Web Crypto API
-- Vercel
-
-## Ejecutar localmente
-
+## Cómo ejecutar
 ```bash
 npm install
+npm run build
 npm run dev
 ```
+Abrir http://localhost:3000. No requiere Firebase ni variables privadas.
 
-Abrí:
+## Probar el circuito
+1. Crear cuenta de comprador con zona Palermo y una dirección ficticia.
+2. En otra pestaña, registrar un taller en Palermo o Belgrano y agregar PLA a materiales.
+3. Comprador: crear solicitud PLA, informar fecha futura y publicar.
+4. Taller: abrir Trabajos cercanos y aceptar el precio fijo.
+5. Comprador: ver la alerta (campana), entrar al pedido y simular pago usando datos ficticios.
+6. Taller: iniciar producción y finalizar.
+7. Comprador: consultar seguimiento simulado y confirmar entrega.
 
-```txt
-http://localhost:3000
-```
+## URLs del proyecto
+- GitHub: https://github.com/Striven100/maimo-prog4-2026-PrintLink3D_WebApp
+- Despliegue Vercel: https://maimo-prog4-2026-print-link3-d-web-l3kfcuk6o.vercel.app
 
-No necesitás crear `.env.local` ni configurar servicios externos.
+## Arquitectura
+- Next.js 14 · TypeScript · React 18 · Tailwind CSS
+- Catálogo API local: `GET /api/models`, `GET /api/models/[id]`
+- Cotizador: `GET /api/quote?material=PLA&weightGrams=125&printHours=8&quantity=1`
+- `src/lib/orders.ts`: publicación, asignación, cobro y envío demo, notificaciones locales.
+- `src/lib/areas.ts`: zonas y distancias aproximadas.
+- `src/lib/objEstimate.ts`: análisis local opcional de vértices de OBJ.
+- `src/lib/auth.ts`: registro y sesiones locales.
 
-## Probar el flujo completo
-
-1. Abrí la app.
-2. Registrá una cuenta como cliente.
-3. Abrí una segunda pestaña del mismo sitio.
-4. Cerrá la sesión de esa segunda pestaña si heredó alguna navegación inicial y registrá una segunda cuenta como taller.
-5. Cliente: publicá una solicitud.
-6. Taller: abrí Trabajos, guardá la solicitud y enviá una propuesta.
-7. Cliente: aceptá la propuesta.
-8. Abrí Mensajes desde ambas pestañas.
-9. Enviá mensajes desde las dos cuentas.
-10. Recargá las páginas para verificar que los datos persisten.
-
-## API de modelos
-
-Todos:
-
-```txt
-/api/models
-```
-
-Búsqueda:
-
-```txt
-/api/models?q=soporte
-```
-
-Filtros:
-
-```txt
-/api/models?material=PLA
-/api/models?category=Miniaturas
-```
-
-Detalle:
-
-```txt
-/api/models/pl3d-001
-```
-
-Cotizador:
-
-```txt
-/api/quote?weightGrams=125&gramPrice=250&printHours=8&hourPrice=700&extras=1500&platformFeePercent=12
-```
-
-## GitHub y Vercel
-
-Leé `GITHUB_VERCEL.md`.
-
-No hay variables de entorno obligatorias para esta versión.
+## Para una versión comercial
+Se necesita servidor y base de datos multiusuario, autenticación segura, almacenamiento privado de archivos, validación de geometría/cotizador con slicer, proveedor real de pagos, geocodificación y empresa de logística. Estas piezas **no están implementadas** en la demo.

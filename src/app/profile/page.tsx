@@ -6,6 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { Button, Field, Panel, inputClass } from "@/components/UI";
 import { updateUserProfile } from "@/lib/firestore";
+import { AREAS } from "@/lib/areas";
 
 export default function ProfilePage() {
   const { user, profile, refreshProfile } = useAuth();
@@ -13,6 +14,8 @@ export default function ProfilePage() {
   const [studioName, setStudioName] = useState("");
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
+  const [address, setAddress] = useState("");
+  const [area, setArea] = useState("");
   const [materials, setMaterials] = useState("");
   const [gramPrice, setGramPrice] = useState(250);
   const [hourPrice, setHourPrice] = useState(700);
@@ -24,6 +27,8 @@ export default function ProfilePage() {
     setStudioName(profile.studioName || "");
     setBio(profile.bio || "");
     setLocation(profile.location || "");
+    setAddress(profile.address || "");
+    setArea(profile.area || "");
     setMaterials((profile.materials || []).join(", "));
     setGramPrice(profile.baseGramPrice || 250);
     setHourPrice(profile.baseHourPrice || 700);
@@ -37,7 +42,9 @@ export default function ProfilePage() {
       name,
       studioName: profile.role === "worker" ? studioName : undefined,
       bio,
-      location,
+      location: area || location,
+      address,
+      area,
       materials: profile.role === "worker"
         ? materials.split(",").map(item=>item.trim()).filter(Boolean)
         : [],
@@ -79,9 +86,13 @@ export default function ProfilePage() {
               </Field>
             )}
 
-            <Field label="Ubicación">
-              <input className={inputClass} value={location} onChange={e=>setLocation(e.target.value)} placeholder="CABA, Palermo, zona norte..."/>
+            <Field label="Zona para calcular cercanía">
+              <select className={inputClass} value={area} onChange={e=>setArea(e.target.value)} required>
+                <option value="">Elegí tu zona</option>
+                {AREAS.map(a=><option key={a.name} value={a.name}>{a.name}</option>)}
+              </select>
             </Field>
+            <Field label="Dirección completa"><input className={inputClass} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle y número" required minLength={5}/></Field>
 
             <Field label="Descripción">
               <textarea className={`${inputClass} min-h-32 py-3`} value={bio} onChange={e=>setBio(e.target.value)} placeholder="Contá brevemente qué hacés o qué tipo de impresiones buscás."/>
@@ -112,9 +123,7 @@ export default function ProfilePage() {
         <Panel className="h-fit">
           <p className="text-xs font-black uppercase tracking-[.09em] text-steel">Tipo de cuenta</p>
           <h3 className="mt-2 text-2xl font-black">{profile?.role === "worker" ? "Taller / impresor" : "Cliente"}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-paper/50">
-            El rol se define al registrarse. Todos los datos de esta cuenta permanecen únicamente en el almacenamiento local de este navegador.
-          </p>
+          <p className="mt-3 text-sm leading-relaxed text-paper/50">PrintLink conecta pedidos con talleres ubicados aproximadamente a 18 km de la zona del comprador. La dirección completa se usa solo para la simulación de entrega. No tenemos geocodificación real ni datos sincronizados entre dispositivos.</p>
         </Panel>
       </div>
     </AppShell>

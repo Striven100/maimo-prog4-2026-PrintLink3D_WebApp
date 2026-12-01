@@ -25,6 +25,8 @@ export type RegisterInput = {
   role: UserRole;
   studioName?: string;
   location?: string;
+  address?: string;
+  area?: string;
 };
 
 function browserAvailable() {
@@ -98,7 +100,9 @@ export async function registerUser(input: RegisterInput) {
     email,
     role: input.role,
     studioName: input.role === "worker" ? input.studioName?.trim() || input.name.trim() : undefined,
-    location: input.location?.trim() || "",
+    location: input.area || input.location?.trim() || "",
+    address: input.address?.trim() || "",
+    area: input.area || "",
     materials: input.role === "worker" ? ["PLA"] : [],
     baseGramPrice: input.role === "worker" ? 250 : undefined,
     baseHourPrice: input.role === "worker" ? 700 : undefined,

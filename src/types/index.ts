@@ -8,6 +8,8 @@ export type UserProfile = {
   studioName?: string;
   bio?: string;
   location?: string;
+  area?: string;
+  address?: string;
   materials?: string[];
   baseGramPrice?: number;
   baseHourPrice?: number;

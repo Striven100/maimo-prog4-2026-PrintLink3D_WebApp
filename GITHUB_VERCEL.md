@@ -1,47 +1,20 @@
-# GitHub y Vercel — PrintLink 3D local
+# GitHub + Vercel · PrintLink 3D
 
-## GitHub
+El repositorio ya está conectado a Vercel. Cualquier push a la rama `main` lanza un nuevo despliegue de producción cuando la integración Git está habilitada.
 
-El proyecto ya está preparado para alojarse directamente en GitHub.
-
-Si trabajás desde una copia local:
-
+## Desarrollar
 ```bash
-git add .
-git commit -m "feat: autenticacion y datos locales"
-git push origin main
+npm install
+npm run dev
+npm run build
 ```
 
-## Vercel
+Esta variante no usa Firebase ni requiere `.env.local`.
 
-1. Entrá a Vercel.
-2. Importá el repositorio de GitHub.
-3. Vercel detectará Next.js automáticamente.
-4. No agregues variables de Firebase.
-5. No necesitás configurar una base de datos.
-6. Hacé Deploy.
+## Demostración
+Abrí dos pestañas del **mismo navegador y dominio**. Registrá comprador en una y taller en otra, con zonas cercanas. Las cuentas comparten datos mediante `localStorage`, pero cada pestaña mantiene su sesión en `sessionStorage`.
 
-Cada push posterior a `main` puede disparar un nuevo deployment automáticamente.
+**Vercel sirve el código, no almacena datos de pedidos.** Los visitantes de diferentes dispositivos no comparten pedidos. Este prototipo no realiza pagos, geocodificación, impresión ni envíos reales.
 
-## Datos locales en Vercel
-
-Vercel solamente publica el código de la aplicación.
-
-Los datos de usuarios se guardan dentro del navegador de cada visitante usando Web Storage. Vercel no almacena:
-
-- cuentas,
-- contraseñas,
-- trabajos,
-- propuestas,
-- conversaciones,
-- portfolio.
-
-Esto significa que dos personas en dispositivos distintos **no comparten información**.
-
-Para demostrar el flujo con dos usuarios, usá dos pestañas del mismo navegador. La base local es compartida entre las pestañas y la sesión es independiente en cada una.
-
-## Variables de entorno
-
-No son necesarias.
-
-El archivo `.env.example` contiene solamente un nombre opcional de la aplicación.
+## Producción real
+Antes de aceptar pedidos de terceros, incorporar una base de datos de servidor, cuentas seguras, archivos privados, pagos con proveedor autorizado, validación de precios y una integración logística real. No presentar el formulario de pago simulado como pasarela real.

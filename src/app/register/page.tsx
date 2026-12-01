@@ -9,6 +9,7 @@ import { Button, Field, inputClass } from "@/components/UI";
 import { useAuth } from "@/components/AuthProvider";
 import { registerUser } from "@/lib/auth";
 import type { UserRole } from "@/types";
+import { AREAS } from "@/lib/areas";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -20,6 +21,8 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState("");
   const [studioName, setStudioName] = useState("");
   const [location, setLocation] = useState("CABA");
+  const [address, setAddress] = useState("");
+  const [area, setArea] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +52,7 @@ export default function RegisterPage() {
     setBusy(true);
 
     try {
-      await registerUser({ name, email, password, role, studioName, location });
+      await registerUser({ name, email, password, role, studioName, location, address, area });
       router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear la cuenta.");
@@ -78,19 +81,19 @@ export default function RegisterPage() {
             </Link>
 
             <h2 className="mt-8 text-4xl font-black tracking-[-.055em]">Crear cuenta</h2>
-            <p className="mt-2 text-paper/55">Elegí cómo vas a usar PrintLink 3D.</p>
+            <p className="mt-2 text-paper/55">Al registrarte, completá tu dirección para buscar talleres cercanos.</p>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <button onClick={()=>setRole("client")} className={`rounded-3xl border p-4 text-left transition ${role === "client" ? "border-cyanLink/45 bg-cyanLink/10" : "border-paper/10 bg-paper/[0.035]"}`}>
                 <ShoppingBag className="text-cyanLink"/>
                 <h3 className="mt-3 font-black">Quiero imprimir</h3>
-                <p className="mt-1 text-sm text-paper/50">Publicar pedidos y contratar talleres.</p>
+                <p className="mt-1 text-sm text-paper/50">Solicitar piezas, recibir un precio estimado y pagar desde PrintLink.</p>
               </button>
 
               <button onClick={()=>setRole("worker")} className={`rounded-3xl border p-4 text-left transition ${role === "worker" ? "border-printOrange/45 bg-printOrange/10" : "border-paper/10 bg-paper/[0.035]"}`}>
                 <BriefcaseBusiness className="text-printOrange"/>
                 <h3 className="mt-3 font-black">Quiero ofrecer impresiones</h3>
-                <p className="mt-1 text-sm text-paper/50">Guardar trabajos y enviar propuestas.</p>
+                <p className="mt-1 text-sm text-paper/50">Ver trabajos cercanos y aceptarlos directamente a precio fijo.</p>
               </button>
             </div>
 
@@ -105,11 +108,15 @@ export default function RegisterPage() {
                 <Field label="Nombre">
                   <input className={inputClass} value={name} onChange={e=>setName(e.target.value)} required/>
                 </Field>
-                <Field label="Ubicación">
-                  <input className={inputClass} value={location} onChange={e=>setLocation(e.target.value)} placeholder="CABA"/>
+                <Field label="Zona de residencia / taller">
+                  <select className={inputClass} value={area} onChange={e=>{setArea(e.target.value);setLocation(e.target.value)}} required>
+                    <option value="">Seleccioná tu zona</option>
+                    {AREAS.map(a=><option key={a.name} value={a.name}>{a.name}</option>)}
+                  </select>
                 </Field>
               </div>
 
+              <Field label="Dirección completa"><input className={inputClass} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Calle y número, piso/depto si corresponde" required minLength={5}/></Field>
               {role === "worker" && (
                 <Field label="Nombre del taller / servicio">
                   <input className={inputClass} value={studioName} onChange={e=>setStudioName(e.target.value)} placeholder="Ej. Taller Mislej 3D" required/>

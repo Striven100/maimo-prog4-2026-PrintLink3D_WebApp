@@ -1,16 +1,7 @@
 import { NextResponse } from "next/server";
-import { calculatePrintPrice } from "@/lib/pricing";
-
+import { makeQuote } from "@/lib/orders";
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const quote = calculatePrintPrice({
-    weightGrams: Number(searchParams.get("weightGrams") || 0),
-    gramPrice: Number(searchParams.get("gramPrice") || 0),
-    printHours: Number(searchParams.get("printHours") || 0),
-    hourPrice: Number(searchParams.get("hourPrice") || 0),
-    extras: Number(searchParams.get("extras") || 0),
-    quantity: Number(searchParams.get("quantity") || 1),
-    platformFeePercent: Number(searchParams.get("platformFeePercent") || 12),
-  });
-  return NextResponse.json({ ok: true, quote });
+ const p=new URL(request.url).searchParams;
+ const quote=makeQuote(p.get("material")||"PLA",Number(p.get("weightGrams")||85),Number(p.get("printHours")||4),Number(p.get("quantity")||1));
+ return NextResponse.json({ok:true,currency:"ARS",estimate:true,quote,warning:"Cotización simulada: peso y tiempo deben confirmarse con un laminador."});
 }

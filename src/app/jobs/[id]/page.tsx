@@ -1,128 +1,56 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
+import { useEffect,useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, Bookmark, Check, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft,CheckCircle2,CreditCard,MapPin,PackageCheck,Truck,ShieldCheck,Clock3,AlertTriangle,ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
-import { Badge, Button, Field, Panel, inputClass, selectClass } from "@/components/UI";
-import { acceptOffer, createOffer, saveJob, subscribeJob, subscribeMyOffers, subscribeOffersForJob, subscribeSavedJobIds, unsaveJob, updateJobStatus } from "@/lib/firestore";
-import { formatMoney } from "@/lib/pricing";
-import type { Offer, PrintJob } from "@/types";
-
-const labels: Record<string,string> = { published:"Publicada", with_offers:"Con propuestas", accepted:"Propuesta aceptada", in_production:"En producción", ready:"Lista para entrega", delivered:"Entregada", cancelled:"Cancelada" };
-
-export default function JobDetailPage({ params }: { params: { id: string } }) {
-  const { user, profile } = useAuth();
-  const [job, setJob] = useState<PrintJob | null>(null);
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [price, setPrice] = useState(0);
-  const [material, setMaterial] = useState("PLA");
-  const [deliveryDays, setDeliveryDays] = useState(4);
-  const [deliveryMethod, setDeliveryMethod] = useState("A coordinar");
-  const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => subscribeJob(params.id, setJob), [params.id]);
-  useEffect(() => {
-    if (!user || !profile) return;
-    if (profile.role === "client") return subscribeOffersForJob(params.id, setOffers);
-    const unsubOffers = subscribeMyOffers(user.uid, (all) => setOffers(all.filter(offer => offer.jobId === params.id)));
-    const unsubSaved = subscribeSavedJobIds(user.uid, setSavedIds);
-    return () => { unsubOffers(); unsubSaved(); };
-  }, [user, profile, params.id]);
-
-  useEffect(() => {
-    if (job) {
-      setMaterial(job.material === "A definir" ? "PLA" : job.material);
-      setPrice(job.budgetMin || 5000);
-    }
-  }, [job]);
-
-  const ownOffer = useMemo(() => user ? offers.find(offer => offer.workerId === user.uid) : undefined, [offers, user]);
-  const isSaved = job ? savedIds.includes(job.id) : false;
-
-  if (!job) return <AppShell><div className="grid min-h-64 place-items-center text-paper/50">Cargando trabajo…</div></AppShell>;
-
-  async function toggleSaved() {
-    if (!user) return;
-    if (isSaved) await unsaveJob(user.uid, job!.id); else await saveJob(user.uid, job!.id);
-  }
-
-  async function submitOffer(event: React.FormEvent) {
-    event.preventDefault();
-    if (!user || !profile || profile.role !== "worker") return;
-    setBusy(true); setError("");
-    try {
-      await createOffer({
-        jobId: job!.id,
-        workerId: user.uid,
-        workerName: profile.name,
-        workerStudioName: profile.studioName,
-        price,
-        material,
-        deliveryDays,
-        deliveryMethod,
-        notes,
-      });
-    } catch (err) { setError(err instanceof Error ? err.message : "No se pudo enviar la propuesta."); }
-    finally { setBusy(false); }
-  }
-
-  async function choose(offer: Offer) {
-    setBusy(true);
-    try { await acceptOffer(job!, offer); }
-    catch (err) { setError(err instanceof Error ? err.message : "No se pudo aceptar la propuesta."); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <AppShell>
-      <Link href="/jobs" className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-paper/50 hover:text-paper"><ArrowLeft size={16}/>Volver a trabajos</Link>
-      <div className="grid gap-5 xl:grid-cols-[1fr_390px]">
-        <div className="grid content-start gap-5">
-          <Panel className="overflow-hidden p-0">
-            {job.modelImageUrl && <div className="relative aspect-[16/7] min-h-[250px]"><Image src={job.modelImageUrl} alt={job.title} fill className="object-cover"/></div>}
-            <div className="p-6">
-              <Badge tone={job.status === "accepted" || job.status === "in_production" || job.status === "delivered" ? "green" : job.status === "with_offers" ? "orange" : "cyan"}>{labels[job.status] || job.status}</Badge>
-              <h1 className="mt-4 text-4xl font-black tracking-[-.055em] lg:text-5xl">{job.title}</h1>
-              <p className="mt-4 leading-relaxed text-paper/60">{job.description}</p>
-              <div className="mt-5 flex flex-wrap gap-2"><Badge>{job.material}</Badge><Badge>{job.quantity} unidad/es</Badge><Badge>{job.color}</Badge><Badge>{job.deliveryMethod}</Badge><Badge tone="orange">{formatMoney(job.budgetMin)}–{formatMoney(job.budgetMax)}</Badge></div>
-              <div className="mt-5 border-t border-paper/10 pt-4 text-sm text-paper/45">Publicado por <strong className="text-paper/75">{job.clientName}</strong> · {job.location || "Ubicación a coordinar"}</div>
-            </div>
-          </Panel>
-
-          {profile?.role === "client" && (
-            <div>
-              <div className="mb-3 flex items-end justify-between"><div><h2 className="text-2xl font-black">Propuestas</h2><p className="mt-1 text-sm text-paper/45">Compará precio, material y plazo antes de aceptar.</p></div><span className="text-sm font-black text-cyanLink">{offers.length} recibidas</span></div>
-              <div className="grid gap-4 lg:grid-cols-2">
-                {offers.map(offer => <Panel key={offer.id}><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.08em] text-steel">{offer.workerStudioName || offer.workerName}</p><h3 className="mt-1 text-3xl font-black text-cyanLink">{formatMoney(offer.price)}</h3></div><Badge tone={offer.status === "accepted" ? "green" : "orange"}>{offer.status === "accepted" ? "Aceptada" : `${offer.deliveryDays} días`}</Badge></div><p className="mt-4 text-sm text-paper/55">{offer.notes}</p><div className="mt-4 flex flex-wrap gap-2"><Badge>{offer.material}</Badge><Badge>{offer.deliveryMethod}</Badge></div>{job.status !== "accepted" && <Button className="mt-5 w-full" tone="orange" onClick={()=>choose(offer)} disabled={busy}><Check size={16}/>Aceptar propuesta</Button>}{offer.status === "accepted" && <Link href={`/messages/${job.id}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-cyanLink px-4 font-black text-ink"><MessageCircle size={16}/>Abrir conversación</Link>}</Panel>)}
-                {!offers.length && <Panel><h3 className="text-xl font-black">Todavía no hay propuestas</h3><p className="mt-2 text-sm text-paper/50">Los talleres interesados aparecerán acá.</p></Panel>}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="grid content-start gap-5">
-          {profile?.role === "worker" ? (
-            <>
-              <Button tone={isSaved ? "cyan" : "ghost"} onClick={toggleSaved}><Bookmark size={16}/>{isSaved ? "Trabajo guardado" : "Guardar para después"}</Button>
-              <Panel>
-                <h2 className="text-2xl font-black">{ownOffer ? "Tu propuesta" : "Enviar propuesta"}</h2>
-                {ownOffer ? <><div className="mt-4 text-4xl font-black text-cyanLink">{formatMoney(ownOffer.price)}</div><p className="mt-2 text-paper/55">{ownOffer.material} · {ownOffer.deliveryDays} días</p><div className="mt-4"><Badge tone={ownOffer.status === "accepted" ? "green" : "orange"}>{ownOffer.status === "accepted" ? "Aceptada" : "Enviada"}</Badge></div>{ownOffer.status === "accepted" && <Link href={`/messages/${job.id}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-cyanLink px-4 font-black text-ink"><MessageCircle size={16}/>Abrir conversación</Link>}</> : <form onSubmit={submitOffer} className="mt-5 grid gap-4">{error && <div className="rounded-2xl border border-alert/30 bg-alert/10 p-3 text-sm text-red-100">{error}</div>}<Field label="Precio total"><input className={inputClass} type="number" min={1} value={price} onChange={e=>setPrice(Number(e.target.value))} required/></Field><Field label="Material"><select className={selectClass} value={material} onChange={e=>setMaterial(e.target.value)}><option>PLA</option><option>PETG</option><option>Resina</option><option>TPU</option><option>ABS</option></select></Field><div className="grid grid-cols-2 gap-3"><Field label="Entrega en días"><input className={inputClass} type="number" min={1} value={deliveryDays} onChange={e=>setDeliveryDays(Number(e.target.value))}/></Field><Field label="Modalidad"><select className={selectClass} value={deliveryMethod} onChange={e=>setDeliveryMethod(e.target.value)}><option>A coordinar</option><option>Retiro</option><option>Envío</option></select></Field></div><Field label="Observaciones"><textarea className={`${inputClass} min-h-28 py-3`} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Terminación, relleno, ajustes, condiciones..."/></Field><Button type="submit" tone="orange" className="w-full" disabled={busy}><Send size={16}/>{busy ? "Enviando…" : "Enviar propuesta"}</Button></form>}
-              </Panel>
-              {job.workerId === user?.uid && <Panel><h3 className="text-xl font-black">Gestionar trabajo</h3><p className="mt-2 text-sm text-paper/50">Actualizá el estado una vez aceptada tu propuesta.</p><div className="mt-4 grid gap-2"><Button tone="ghost" onClick={()=>updateJobStatus(job.id,"in_production")}>Marcar en producción</Button><Button tone="ghost" onClick={()=>updateJobStatus(job.id,"ready")}>Marcar listo para entrega</Button><Button onClick={()=>updateJobStatus(job.id,"delivered")}>Marcar entregado</Button></div></Panel>}
-            </>
-          ) : (
-            <Panel><h3 className="text-xl font-black">Resumen</h3><div className="mt-4 grid gap-3 text-sm text-paper/55"><Row label="Material" value={job.material}/><Row label="Cantidad" value={String(job.quantity)}/><Row label="Entrega" value={job.deliveryMethod}/><Row label="Presupuesto" value={`${formatMoney(job.budgetMin)}–${formatMoney(job.budgetMax)}`}/></div>{job.status === "accepted" && <Link href={`/messages/${job.id}`} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-cyanLink px-4 font-black text-ink"><MessageCircle size={16}/>Abrir conversación</Link>}</Panel>
-          )}
-        </div>
-      </div>
-    </AppShell>
-  );
+import { Badge,Button,Field,Panel,inputClass } from "@/components/UI";
+import { acceptWork,beginWork,finishWork,simulatePayment,confirmDelivery,cancelOrder,subscribeOrders,money,statusText,visibleForWorker,type Order,type OrderStatus } from "@/lib/orders";
+const phases:OrderStatus[]=["published","awaiting_payment","paid","in_production","shipping","delivered"];
+function StepTrack({status}:{status:OrderStatus}){
+ const idx=phases.indexOf(status);
+ return <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">{phases.map((step,i)=><div key={step} className={"rounded-2xl border px-3 py-4 "+(idx>=i?"border-cyanLink/35 bg-cyanLink/[.09]":"border-paper/10 bg-paper/[.025]")}><span className={"text-xs font-black "+(idx>=i?"text-cyanSoft":"text-paper/30")}>0{i+1}</span><p className={"mt-1 text-xs font-bold "+(idx>=i?"text-paper":"text-paper/40")}>{statusText[step]}</p></div>)}</div>;
 }
-
-function Row({ label, value }: { label:string; value:string }) { return <div className="flex items-center justify-between border-b border-paper/10 pb-2"><span>{label}</span><strong className="text-paper">{value}</strong></div>; }
+export default function Detail({params}:{params:{id:string}}){
+ const {user,profile}=useAuth(),[order,setOrder]=useState<Order|null>(null),[loaded,setLoaded]=useState(false);
+ const [error,setError]=useState(""),[busy,setBusy]=useState(false),[card,setCard]=useState(""),[cardName,setCardName]=useState("");
+ useEffect(()=>subscribeOrders(all=>{setOrder(all.find(o=>o.id===params.id)||null);setLoaded(true)}),[params.id]);
+ const owned=!!(order&&user&&order.clientId===user.uid),assigned=!!(order&&user&&order.workerId===user.uid);
+ const eligible=order&&profile?.role==="worker"&&user?visibleForWorker(order,user.uid):null;
+ async function action(fn:(id:string)=>unknown){if(!order)return;setBusy(true);setError("");try{await fn(order.id)}catch(e){setError(e instanceof Error?e.message:"No se pudo completar la acción.")}finally{setBusy(false)}}
+ if(!loaded)return <AppShell><div className="p-6 text-paper/65">Cargando pedido…</div></AppShell>;
+ if(!order)return <AppShell><div className="p-8"><h1 className="text-2xl font-black">Pedido no encontrado</h1><Link href="/jobs" className="mt-4 inline-block text-cyanLink">Volver a pedidos</Link></div></AppShell>;
+ const isWorker=profile?.role==="worker";
+ if(!owned&&!assigned&&!(isWorker&&order.status==="published"&&eligible?.allowed))return <AppShell><div className="p-8"><h1 className="text-2xl font-black">Solicitud no disponible</h1><p className="mt-2 text-paper/60">Solo podés ver trabajos abiertos y compatibles en tu zona o tus propios pedidos.</p><Link href="/jobs" className="mt-5 inline-block text-cyanLink">Ver trabajos</Link></div></AppShell>;
+ return <AppShell>
+  <Link href="/jobs" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-paper/60 hover:text-cyanLink"><ArrowLeft size={16}/>Volver a pedidos</Link>
+  <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+   <div><div className="flex flex-wrap items-center gap-2"><Badge tone={order.status==="delivered"?"green":order.status==="awaiting_payment"?"orange":"cyan"}>{statusText[order.status]}</Badge><span className="text-xs text-paper/45">Pedido #{order.id.slice(0,8).toUpperCase()}</span></div>
+     <h1 className="mt-4 text-4xl font-black tracking-[-.05em] md:text-5xl">{order.title}</h1><p className="mt-2 max-w-2xl text-paper/60">{order.description}</p></div>
+   <div className="rounded-2xl border border-cyanLink/25 bg-cyanLink/[.09] px-6 py-4"><p className="text-xs uppercase tracking-widest text-paper/50">Precio fijado por PrintLink</p><p className="mt-1 text-3xl font-black text-cyanSoft">{money(order.quote.total)}</p></div>
+  </div>
+  <Panel className="mb-6 p-5"><p className="mb-4 text-sm font-bold uppercase tracking-widest text-paper/45">Seguimiento del pedido</p><StepTrack status={order.status}/></Panel>
+  {error&&<div role="alert" className="mb-5 rounded-2xl border border-alert/30 bg-alert/10 p-4 text-sm text-red-100">{error}</div>}
+  <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+   <div className="space-y-5">
+    <Panel className="p-6 md:p-8">
+      <div className="flex items-center gap-2"><ShieldCheck className="text-cyanLink" size={22}/><h2 className="text-2xl font-extrabold">Gestión a cargo de PrintLink</h2></div>
+      {order.status==="published"&&<div className="mt-5 rounded-3xl bg-cyanLink/[.07] p-5"><h3 className="text-xl font-bold">{owned?"Tu solicitud ya está publicada":"Trabajo disponible cerca de tu taller"}</h3><p className="mt-2 text-paper/65">{owned?"Estamos mostrando el pedido a talleres cercanos compatibles con el material. Te avisaremos cuando alguien se haga cargo; todavía no tenés que pagar.":"El precio y la fecha ya están definidos. Si aceptás, PrintLink notificará al cliente para que complete el pago de demostración."}</p>{owned&&<Button tone="ghost" className="mt-5" disabled={busy} onClick={()=>action(cancelOrder)}>Cancelar solicitud</Button>}{isWorker&&eligible?.allowed&&<Button tone="orange" className="mt-5 px-6" disabled={busy} onClick={()=>action(acceptWork)}>Aceptar trabajo por {money(order.quote.total)} <ArrowRight size={17}/></Button>}</div>}
+      {order.status==="awaiting_payment"&&<div className="mt-5 rounded-3xl border border-printOrange/30 bg-printOrange/[.08] p-6"><h3 className="flex items-center gap-2 text-xl font-bold"><CreditCard className="text-printOrange"/> {owned?"¡Encontramos un taller!":"Esperando confirmación de pago"}</h3><p className="mt-3 leading-relaxed text-paper/65">{owned?"Tu trabajo fue aceptado. La plataforma ahora solicita el pago antes de habilitar la producción. El siguiente formulario es una simulación sin cobro real.":"Ya aceptaste el trabajo. PrintLink solicitó el pago al cliente y te notificará cuando esté habilitada la producción."}</p>{owned&&<div className="mt-5 max-w-lg space-y-3"><Field label="Nombre del titular (demo)"><input value={cardName} onChange={e=>setCardName(e.target.value)} className={inputClass} placeholder="Nombre de prueba" autoComplete="off"/></Field><Field label="Últimos 4 dígitos de una tarjeta ficticia"><input value={card} onChange={e=>setCard(e.target.value.replace(/\D/g,"").slice(0,4))} className={inputClass} placeholder="1234" inputMode="numeric" maxLength={4}/></Field><p className="text-xs text-paper/45">No ingreses datos bancarios reales. No se procesa dinero.</p><Button tone="orange" className="w-full" disabled={busy||card.length!==4||!cardName.trim()} onClick={()=>action(simulatePayment)}>Simular pago de {money(order.quote.total)}</Button></div>}</div>}
+      {order.status==="paid"&&<div className="mt-5 rounded-3xl bg-success/10 p-6"><h3 className="flex items-center gap-2 text-xl font-bold"><CheckCircle2 className="text-success"/> Pago de prueba confirmado</h3><p className="mt-2 text-paper/65">{owned?"PrintLink notificó al taller. El pedido entrará en producción.":"El pedido ya está habilitado para imprimir. Cuando comiences, confirmalo desde acá."}</p>{assigned&&<Button className="mt-5" onClick={()=>action(beginWork)} disabled={busy}>Iniciar producción</Button>}</div>}
+      {order.status==="in_production"&&<div className="mt-5 rounded-3xl bg-cyanLink/[.08] p-6"><h3 className="flex items-center gap-2 text-xl font-bold"><Clock3 className="text-cyanLink"/> Producción en curso</h3><p className="mt-2 text-paper/65">{owned?"Tu pieza se está produciendo. PrintLink coordinará el envío una vez que el taller la marque como lista.":"Cuando termines, marcá la impresión como completada. La app generará automáticamente un envío simulado."}</p>{assigned&&<Button className="mt-5" onClick={()=>action(finishWork)} disabled={busy}><PackageCheck size={18}/>Terminar pieza y solicitar envío</Button>}</div>}
+      {order.status==="shipping"&&<div className="mt-5 rounded-3xl bg-cyanLink/[.08] p-6"><h3 className="flex items-center gap-2 text-xl font-bold"><Truck className="text-cyanLink"/> Envío coordinado</h3><p className="mt-2 text-paper/65">PrintLink generó una guía ficticia y organizó un traslado de demostración. No se ha contratado ninguna empresa de logística.</p><div className="mt-4 rounded-2xl border border-paper/10 bg-paper/5 p-4"><p className="text-xs text-paper/50">Seguimiento</p><strong className="text-lg">{order.tracking||"Pendiente"}</strong><p className="mt-1 text-sm text-paper/50">Llegada estimada: {order.eta||"A coordinar"}</p></div>{owned&&<Button className="mt-5" disabled={busy} onClick={()=>action(confirmDelivery)}>Confirmar recepción de prueba</Button>}</div>}
+      {order.status==="delivered"&&<div className="mt-5 rounded-3xl bg-success/10 p-6"><h3 className="flex items-center gap-2 text-xl font-bold text-success"><CheckCircle2/> Pedido entregado</h3><p className="mt-2 text-paper/65">El recorrido de demostración terminó. La plataforma registró la entrega simulada.</p></div>}
+      {order.status==="cancelled"&&<p className="mt-5 text-paper/60">El pedido fue cancelado.</p>}
+    </Panel>
+    <Panel className="p-6"><h2 className="text-xl font-extrabold">Especificaciones de la pieza</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{[["Material",order.material],["Color",order.color],["Cantidad",order.quantity+" unidad(es)"],["Relleno",order.infill+"%"],["Peso por pieza",order.grams+" g"],["Tiempo por pieza",order.hours+" h"],["Fecha límite",order.dueDate],["Zona",order.area]].map(([k,v])=><div key={String(k)} className="flex justify-between gap-3 border-b border-paper/10 py-2 text-sm"><span className="text-paper/55">{k}</span><b className="text-right">{v}</b></div>)}</div>{order.objFileName&&<div className="mt-5 rounded-2xl bg-paper/5 p-4 text-sm text-paper/70"><strong>Archivo OBJ declarado:</strong> {order.objFileName}<p className="mt-1 text-xs text-paper/40">La demo almacena solo el nombre, no el archivo original.</p></div>}</Panel>
+   </div>
+   <div className="space-y-5">
+    {order.imageUrl&&<div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-paper/10 bg-ink2"><Image src={order.imageUrl} alt={order.title} fill className="object-cover"/></div>}
+    <Panel className="p-6"><h2 className="text-xl font-extrabold">Detalle de la cotización</h2><div className="mt-5 space-y-3">{[["Material",order.quote.materialCost],["Máquina",order.quote.machineCost],["Preparación",order.quote.service],["Comisión (12%)",order.quote.platformFee],["Envío",order.quote.shipping]].map(([k,v])=><div className="flex justify-between gap-3 text-sm text-paper/65" key={String(k)}><span>{k}</span><strong className="text-paper">{money(Number(v))}</strong></div>)}</div><div className="mt-5 flex justify-between border-t border-paper/15 pt-5 font-black"><span>Total</span><span className="text-2xl text-cyanSoft">{money(order.quote.total)}</span></div><p className="mt-4 text-xs leading-relaxed text-paper/45">Estimación basada en peso y horas declaradas. No incluye laminado ni pagos reales.</p></Panel>
+    <Panel className="p-5"><div className="flex items-center gap-2 text-cyanLink"><MapPin size={19}/><strong>Cobertura de la plataforma</strong></div><p className="mt-2 text-sm text-paper/65">{owned?"Dirección registrada: "+order.address+", "+order.area:"Zona del pedido: "+order.area}. Match basado en zonas cercanas, no en coordenadas de domicilios.</p></Panel>
+   </div>
+  </div>
+ </AppShell>
+}

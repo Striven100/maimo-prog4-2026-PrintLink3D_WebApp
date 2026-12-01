@@ -5,10 +5,10 @@ const makePrice = (weightGrams: number, printTimeMinutes: number, material: Mode
   const hourPrice = material === "Resina" ? 950 : 700;
   const materialCost = weightGrams * gramPrice;
   const timeCost = Math.round((printTimeMinutes / 60) * hourPrice);
-  const extras = 1200;
+  const extras = 1900 + 4200; // preparación + envío estimado
   const creatorSubtotal = materialCost + timeCost + extras;
   const platformFeePercent = 12;
-  const platformFee = Math.round(creatorSubtotal * (platformFeePercent / 100));
+  const platformFee = Math.round((materialCost + timeCost + 1900) * .12);
   return { gramPrice, hourPrice, platformFeePercent, materialCost, timeCost, extras, creatorSubtotal, platformFee, finalPrice: creatorSubtotal + platformFee };
 };
 
